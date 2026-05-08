@@ -88,6 +88,7 @@ var AutoServiceMap = map[string]int{
 	"replica_set_controller": VIF_DEVICE_TYPE_POD_GROUP_REPLICASET_CONTROLLER,
 	"clone_set":              VIF_DEVICE_TYPE_POD_GROUP_CLONESET,
 	"biz_service":            VIF_DEVICE_TYPE_CUSTOM_SERVICE,
+	"gprocess":               VIF_DEVICE_TYPE_GPROCESS,
 }
 
 var PodGroupTypeSlice = []string{

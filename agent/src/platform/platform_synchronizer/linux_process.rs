@@ -291,6 +291,40 @@ pub fn set_proc_scan_process_datas(_: &Vec<u32>, process_datas: &Vec<ProcessData
     }
 }
 
+fn get_docker_containers() -> HashMap<String, String> {
+    use std::os::unix::net::UnixStream;
+    use std::io::{Write, Read};
+    let mut map = HashMap::new();
+
+    if let Ok(mut stream) = UnixStream::connect("/var/run/docker.sock") {
+        let request = "GET /containers/json?all=true HTTP/1.0\r\nHost: localhost\r\n\r\n";
+        if stream.write_all(request.as_bytes()).is_ok() {
+            let mut response = String::new();
+            if stream.read_to_string(&mut response).is_ok() {
+                if let Some(body_start) = response.find("\r\n\r\n") {
+                    let body = &response[body_start + 4..];
+                    if let Ok(json) = serde_json::from_str::<serde_json::Value>(body) {
+                        if let Some(arr) = json.as_array() {
+                            for container in arr {
+                                if let (Some(id), Some(names)) = (
+                                    container.get("Id").and_then(|v| v.as_str()), 
+                                    container.get("Names").and_then(|v| v.as_array())
+                                ) {
+                                    if let Some(name) = names.get(0).and_then(|v| v.as_str()) {
+                                        let name = name.trim_start_matches('/');
+                                        map.insert(id.to_string(), name.to_string());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    map
+}
+
 pub(crate) fn get_all_process_in(conf: &OsProcScanConfig, ret: &mut Vec<ProcessData>) {
     let mut pwd_info = HashMap::new();
     let (user, cmd, proc_root, now_sec) = (
@@ -303,6 +337,7 @@ pub(crate) fn get_all_process_in(conf: &OsProcScanConfig, ret: &mut Vec<ProcessD
             .as_secs(),
     );
     let process_datas = get_proc_scan_process_datas();
+    let docker_containers = get_docker_containers();
     let mut tags_map = match get_os_app_tag_by_exec(user, cmd) {
         Ok(tags) => tags,
         Err(err) => {
@@ -362,6 +397,10 @@ pub(crate) fn get_all_process_in(conf: &OsProcScanConfig, ret: &mut Vec<ProcessD
         // fill tags
         if let Some(tags) = tags_map.remove(&process_data.pid) {
             process_data.os_app_tags = tags.tags
+        }
+
+        if let Some(container_name) = docker_containers.get(&process_data.container_id) {
+            process_data.name = container_name.to_string();
         }
 
         ret.push(process_data);

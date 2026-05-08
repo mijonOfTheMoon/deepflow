@@ -408,6 +408,13 @@ func (h *L7FlowLog) fillL7FlowLog(l *pb.AppProtoLogsData, cfg *flowlogCfg.Config
 			h.RequestId = &h.requestId
 		}
 		h.AppService = l.ExtInfo.ServiceName
+		if h.AppService == "" && h.SignalSource != uint16(datatype.SIGNAL_SOURCE_OTEL) && (h.GPID0 > 0 || h.GPID1 > 0) {
+			if h.ProcessKName1 != "" {
+				h.AppService = h.ProcessKName1
+			} else if h.ProcessKName0 != "" {
+				h.AppService = h.ProcessKName0
+			}
+		}
 		h.XRequestId0 = l.ExtInfo.XRequestId_0
 		h.XRequestId1 = l.ExtInfo.XRequestId_1
 		h.HttpProxyClient = l.ExtInfo.ClientIp
