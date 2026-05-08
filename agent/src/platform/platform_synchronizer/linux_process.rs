@@ -337,7 +337,10 @@ pub(crate) fn get_all_process_in(conf: &OsProcScanConfig, ret: &mut Vec<ProcessD
         }
 
         match process_data.get_root_inode(proc_root) {
-            Err(e) => info!("pid {} get root inode fail: {}", process_data.pid, e),
+            Err(e) => {
+                info!("pid {} get root inode fail: {}", process_data.pid, e);
+                continue;
+            }
             Ok(inode) => {
                 if let Some(pwd) = pwd_info.get(&inode) {
                     process_data.set_username(&pwd);
